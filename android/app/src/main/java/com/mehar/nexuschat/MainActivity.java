@@ -1,4 +1,4 @@
-﻿package com.mehar.nexuschat;
+package com.mehar.nexuschat;
 
 import android.annotation.SuppressLint;
 import android.os.Bundle;
@@ -13,7 +13,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private static final String OPENROUTER_API_KEY = "${OPENROUTER_API_KEY}";
 
-    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -41,7 +41,6 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Prefer loading HTML with key prepended when available at runtime after CI replace
         String key = OPENROUTER_API_KEY;
         if (key != null && !key.isEmpty() && !key.startsWith("${")) {
             try {
@@ -55,7 +54,8 @@ public class MainActivity extends AppCompatActivity {
                 html = html.replaceFirst("(?i)<head>", "<head>" + inject);
                 webView.loadDataWithBaseURL("file:///android_asset/www/", html, "text/html", "utf-8", null);
                 return;
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         webView.loadUrl("file:///android_asset/www/index.html");
     }
