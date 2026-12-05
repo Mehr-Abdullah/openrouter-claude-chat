@@ -92,8 +92,8 @@ public class MainActivity extends AppCompatActivity {
             try {
                 URL u = new URL(url);
                 conn = (HttpURLConnection) u.openConnection();
-                conn.setConnectTimeout(60000);
-                conn.setReadTimeout(120000);
+                conn.setConnectTimeout(12000);
+                conn.setReadTimeout(25000);
                 conn.setRequestMethod(method == null || method.isEmpty() ? "POST" : method);
                 conn.setDoInput(true);
                 if (headersJson != null && headersJson.length() > 2) {

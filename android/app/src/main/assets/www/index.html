@@ -42,7 +42,7 @@
     .composer{padding:12px;border-top:1px solid var(--border)}
     .box{max-width:820px;margin:0 auto;display:grid;grid-template-columns:1fr auto;gap:8px;background:var(--soft);border:1px solid var(--border);border-radius:18px;padding:8px}
     textarea{border:0;outline:0;resize:none;background:transparent;min-height:44px;max-height:140px;padding:8px}
-    .send{width:42px;height:42px;border:0;border-radius:12px;background:var(--accent);color:#04150f;font-weight:900}
+    .send{width:48px;height:48px;border:0;border-radius:14px;background:var(--accent);color:#04150f;font-weight:900;font-size:18px}
     .send:disabled{opacity:.45}
     .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;padding:16px;z-index:50}
     .overlay.open{display:grid}
@@ -61,6 +61,19 @@
       .backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30}
       .backdrop.open{display:block}
     }
+  
+    .send{width:48px;height:48px;border:0;border-radius:14px;background:var(--accent);color:#04150f;font-weight:900;font-size:18px}
+    .box{align-items:end}
+    .typing{display:inline-flex;gap:5px;padding:4px 2px;align-items:center}
+    .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:block;animation:blink 1.2s infinite ease-in-out}
+    .typing i:nth-child(2){animation-delay:.2s}
+    .typing i:nth-child(3){animation-delay:.4s}
+    @keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+    .empty h2{font-size:22px;font-weight:700}
+    .empty p{max-width:280px;margin:0 auto;line-height:1.45}
+    .status{color:var(--accent);font-weight:600}
+    .composer{padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(33,33,33,.95) 28%)}
+
   </style>
 </head>
 <body>
@@ -92,7 +105,7 @@
   <div class="overlay" id="settings">
     <div class="sheet">
       <h3>Settings</h3>
-      <p class="hint">API key is stored on this phone only. Only free OpenRouter models. If one is rate-limited, the app auto-tries other free models.</p>
+      <p class="hint">API key is stored on this phone only. Free models only. Default is LFM3 Fast (~1s). Slow models are labeled. Max 3 quick fallbacks.</p>
       <div class="field">
         <label>OpenRouter API key</label>
         <input id="apiKeyInput" type="password" placeholder="sk-or-v1-..." />
@@ -110,26 +123,24 @@
     const ACTIVE_CHAT_STORAGE = 'nexus_active_chat';
     const DEFAULT_MODEL_STORAGE = 'nexus_default_model';
     const MODELS = [
-      { name: 'Free Router', value: 'openrouter/free' },
+      { name: 'LFM3 Fast (free)', value: 'liquid/lfm-3-1.7b:free' },
       { name: 'Nemotron Lightning (free)', value: 'nvidia/nemotron-3.5-lightning:free' },
+      { name: 'ERNIE Flash (free)', value: 'baidu/ernie-5.5-flash-preview:free' },
       { name: 'Nemotron Super VL (free)', value: 'nvidia/nemotron-3.5-super-vl:free' },
-      { name: 'Nemotron Nano Omni (free)', value: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free' },
-      { name: 'Nemotron Ultra (free)', value: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
-      { name: 'LFM3 1.7B (free)', value: 'liquid/lfm-3-1.7b:free' },
-      { name: 'Flint 1.1 (free)', value: 'recursive/flint-v1.1:free' },
-      { name: 'ERNIE 5.5 Flash (free)', value: 'baidu/ernie-5.5-flash-preview:free' },
-      { name: 'Particle-1 (free)', value: 'particle-ai/particle-1:free' },
       { name: 'Gemma 4 31B (free)', value: 'google/gemma-4-31b-it:free' },
-      { name: 'Gemma 4 26B (free)', value: 'google/gemma-4-26b-a4b-it:free' }
+      { name: 'Gemma 4 26B (free)', value: 'google/gemma-4-26b-a4b-it:free' },
+      { name: 'Particle-1 (free)', value: 'particle-ai/particle-1:free' },
+      { name: 'Free Router (slower)', value: 'openrouter/free' },
+      { name: 'Nemotron Nano Omni (free)', value: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free' },
+      { name: 'Nemotron Ultra (slow)', value: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
+      { name: 'Flint 1.1 (slow)', value: 'recursive/flint-v1.1:free' }
     ];
     const FALLBACKS = [
-      'openrouter/free',
-      'nvidia/nemotron-3.5-lightning:free',
       'liquid/lfm-3-1.7b:free',
-      'recursive/flint-v1.1:free',
-      'baidu/ernie-5.5-flash-preview:free',
-      'particle-ai/particle-1:free'
+      'nvidia/nemotron-3.5-lightning:free',
+      'baidu/ernie-5.5-flash-preview:free'
     ];
+    const REQUEST_TIMEOUT_MS = 20000;
 
     /* EARLY_KEY_APPLY */ if (window.NEXUS_API_KEY) { try { localStorage.setItem('nexus_openrouter_api_key', window.NEXUS_API_KEY); } catch (e) {} }
     let chats = [];
@@ -138,8 +149,8 @@
     (function migrateDefaultModel(){
       try {
         var d = localStorage.getItem(DEFAULT_MODEL_STORAGE);
-        if (!d || d.indexOf(':free')<0 && d !== 'openrouter/free') {
-          localStorage.setItem(DEFAULT_MODEL_STORAGE, 'openrouter/free');
+        if (!d || d === 'openrouter/free' || d.indexOf('flint')>=0 || d.indexOf('ultra')>=0 || (d.indexOf(':free')<0 && d !== 'openrouter/free')) {
+          localStorage.setItem(DEFAULT_MODEL_STORAGE, 'liquid/lfm-3-1.7b:free');
         }
       } catch (e) {}
     })();
@@ -191,18 +202,19 @@
       list.querySelectorAll('.chat-item').forEach(btn => btn.onclick = () => { activeId = btn.getAttribute('data-id'); save(); render(); });
       const box = document.getElementById('messages');
       if (!chat.messages.length) {
-        box.innerHTML = '<div class="empty"><h2>How can I help you today?</h2><p>ChatGPT-style app with Claude-first models via OpenRouter. History stays on this phone.</p></div>';
+        box.innerHTML = '<div class="empty"><h2>How can I help?</h2><p>Fast free models via OpenRouter. History stays on this phone.</p></div>';
       } else {
         box.innerHTML = chat.messages.map(m =>
-          '<div class="msg '+m.role+'"><div class="av '+(m.role==='user'?'u':'a')+'">'+(m.role==='user'?'U':'AI')+'</div><div><div class="bubble">'+escapeHtml(m.content)+'</div>'+(m.model?'<div class="meta">'+escapeHtml(m.model)+'</div>':'')+'</div></div>'
+          '<div class="msg '+m.role+'"><div class="av '+(m.role==='user'?'u':'a')+'">'+(m.role==='user'?'U':'AI')+'</div><div><div class="bubble">'+(m.pending?thinkingHtml():escapeHtml(m.content))+'</div>'+(m.model && !m.pending?'<div class="meta">'+escapeHtml(m.model)+'</div>':'')+'</div></div>'
         ).join('');
       }
       document.getElementById('sendBtn').disabled = busy;
       box.scrollTop = box.scrollHeight;
     }
 
-    function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-
+    function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replac    function thinkingHtml(){
+      return '<span class="typing" aria-label="Thinking"><i></i><i></i><i></i></span>';
+    }
 
     async function orFetch(bodyObj){
       const url = 'https://openrouter.ai/api/v1/chat/completions';
@@ -214,7 +226,25 @@
       };
       const body = JSON.stringify(bodyObj);
       if (window.NexusNative && window.NexusNative.nexusFetch) {
-        const raw = window.NexusNative.nexusFetch(url, 'POST', JSON.stringify(headers), body);
+        const raw = await new Promise((resolve, reject) => {
+          let done = false;
+          const timer = setTimeout(() => {
+            if (!done) { done = true; reject(new Error('Timed out ('+(REQUEST_TIMEOUT_MS/1000)+'s)')); }
+          }, REQUEST_TIMEOUT_MS);
+          try {
+            // native bridge is sync; run off a tick so UI can paint
+            setTimeout(() => {
+              try {
+                const r = window.NexusNative.nexusFetch(url, 'POST', JSON.stringify(headers), body);
+                if (!done) { done = true; clearTimeout(timer); resolve(r); }
+              } catch (e) {
+                if (!done) { done = true; clearTimeout(timer); reject(e); }
+              }
+            }, 0);
+          } catch (e) {
+            if (!done) { done = true; clearTimeout(timer); reject(e); }
+          }
+        });
         let wrapped = {};
         try { wrapped = JSON.parse(raw); } catch (e) { throw new Error('Bad native response'); }
         if (wrapped.error && wrapped.__http === 0) throw new Error(wrapped.error.message || 'Native network error');
@@ -222,9 +252,18 @@
         const data = wrapped.__body || wrapped;
         return { ok: status >= 200 && status < 300, status: status, data: data };
       }
-      const res = await fetch(url, { method:'POST', headers: headers, body: body });
-      const data = await res.json().catch(()=>({}));
-      return { ok: res.ok, status: res.status, data: data };
+      const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
+      try {
+        const res = await fetch(url, { method:'POST', headers: headers, body: body, signal: controller ? controller.signal : undefined });
+        const data = await res.json().catch(()=>({}));
+        return { ok: res.ok, status: res.status, data: data };
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw new Error('Timed out ('+(REQUEST_TIMEOUT_MS/1000)+'s)');
+        throw e;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     }
 
     async function send(){
@@ -240,26 +279,33 @@
       if (chat.title === 'New chat') chat.title = text.slice(0,42);
       chat.updatedAt = Date.now();
       input.value = '';
-      const thinking = { role:'assistant', content:'Thinking…', model: chat.model };
+      const thinking = { role:'assistant', content:'…', model: chat.model, pending:true };
       chat.messages.push(thinking);
       busy = true; setStatus('Sending…'); save(); render();
       chat = active() || chat;
       try {
-        const payload = chat.messages.filter(m => !(typeof m.content==='string' && m.content.indexOf('Thinking…')===0)).map(m => ({ role:m.role, content:m.content }));
-        const tryModels = [chat.model].concat(FALLBACKS).filter((m,i,a)=>m && a.indexOf(m)===i);
+        const payload = chat.messages.filter(m => !m.pending && !(typeof m.content==='string' && m.content.indexOf('Thinking')===0) && m.content !== '…').map(m => ({ role:m.role, content:m.content }));
+        // Only try selected model + up to 2 fast fallbacks (skip duplicates / slow known ids)
+        const slow = { 'openrouter/free':1, 'recursive/flint-v1.1:free':1, 'nvidia/nemotron-3-ultra-550b-a55b:free':1 };
+        let tryModels = [chat.model].concat(FALLBACKS).filter((m,i,a)=>m && a.indexOf(m)===i);
+        // If user picked a slow model, still try it first once, then fast fallbacks only
+        tryModels = tryModels.filter((m,i)=> i===0 || !slow[m]).slice(0, 3);
         let lastErr = 'No response';
         let ok = false;
-        for (const model of tryModels) {
+        for (let i=0; i<tryModels.length; i++) {
+          const model = tryModels[i];
           chat = active() || chat;
           const tmsg = chat.messages[chat.messages.length - 1];
-          if (tmsg && tmsg.role === 'assistant') { tmsg.content = 'Thinking…'; tmsg.model = model; }
-          setStatus('Trying ' + model + '…'); save(); render();
+          if (tmsg && tmsg.role === 'assistant') { tmsg.content = '…'; tmsg.model = model; tmsg.pending = true; }
+          setStatus(i===0 ? 'Thinking…' : ('Retry '+i+'…'));
+          // light update: status + last bubble only when possible
+          save(); render();
           chat = active() || chat;
           let res, data;
           try {
             const out = await orFetch({
               model: model,
-              messages: [{ role:'system', content:'You are Nexus Chat, a helpful assistant like ChatGPT and Claude.' }].concat(payload)
+              messages: [{ role:'system', content:'You are Nexus Chat. Be helpful and concise.' }].concat(payload)
             });
             res = { ok: out.ok, status: out.status };
             data = out.data;
@@ -275,20 +321,23 @@
           const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '(empty)';
           chat = active() || chat;
           const amsg = chat.messages[chat.messages.length - 1];
-          if (amsg && amsg.role === 'assistant') { amsg.content = content; amsg.model = model; }
+          if (amsg && amsg.role === 'assistant') { amsg.content = content; amsg.model = model; delete amsg.pending; }
           chat.model = model;
           ok = true;
           break;
         }
-        if (!ok) throw new Error(lastErr + ' — Free model busy/rate-limited. Try again.');
+        if (!ok) throw new Error(lastErr + ' — Try LFM3 Fast or Nemotron Lightning.');
         setStatus('');
       } catch (e) {
         chat = active() || chat;
         const amsg = chat.messages[chat.messages.length - 1];
-        if (amsg && amsg.role === 'assistant') amsg.content = 'Error: ' + e.message;
+        if (amsg && amsg.role === 'assistant') { amsg.content = 'Error: ' + e.message; delete amsg.pending; }
         setStatus('Error: ' + e.message);
       }
       chat.updatedAt = Date.now(); busy = false; save(); render();
+    }
+
+(); busy = false; save(); render();
     }
 
     document.getElementById('newChat').onclick = () => {
