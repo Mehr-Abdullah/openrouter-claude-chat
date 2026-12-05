@@ -36,6 +36,8 @@
     .av.u{background:#3b82f6}.av.a{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#04150f}
     .bubble{padding:10px 12px;border-radius:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
     .msg.user .bubble{background:var(--soft)}
+    .msg.assistant .bubble{background:#2a2a2a;border:1px solid var(--border)}
+    .status{max-width:820px;margin:6px auto 0;color:var(--muted);font-size:12px;min-height:18px;text-align:center}
     .meta{color:var(--muted);font-size:11px;margin-top:4px}
     .composer{padding:12px;border-top:1px solid var(--border)}
     .box{max-width:820px;margin:0 auto;display:grid;grid-template-columns:1fr auto;gap:8px;background:var(--soft);border:1px solid var(--border);border-radius:18px;padding:8px}
@@ -83,6 +85,7 @@
           <textarea id="input" placeholder="Message Nexus Chat…"></textarea>
           <button class="send" id="sendBtn">↑</button>
         </div>
+        <div class="status" id="status"></div>
       </div>
     </main>
   </div>
@@ -157,13 +160,20 @@
     };
 
     function ensureChat(){
-      chats = loadChats();
-      activeId = localStorage.getItem(ACTIVE_CHAT_STORAGE);
+      // Do NOT reload from localStorage every render — orphans chat refs during send().
+      if (!Array.isArray(chats) || chats.length === 0) {
+        chats = loadChats();
+      }
+      if (!activeId) activeId = localStorage.getItem(ACTIVE_CHAT_STORAGE);
       if (!chats.length) {
         const c = { id: uid(), title: 'New chat', model: defaultModel(), messages: [], updatedAt: Date.now() };
         chats = [c]; activeId = c.id; save();
       }
       if (!chats.find(c => c.id === activeId)) { activeId = chats[0].id; save(); }
+    }
+    function setStatus(t){
+      var el = document.getElementById('status');
+      if (el) el.textContent = t || '';
     }
 
     function render(){
@@ -193,43 +203,66 @@
 
     function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
+
+    async function orFetch(bodyObj){
+      const url = 'https://openrouter.ai/api/v1/chat/completions';
+      const headers = {
+        'Authorization':'Bearer '+apiKey(),
+        'Content-Type':'application/json',
+        'HTTP-Referer':'https://github.com/Mehr-Abdullah/openrouter-claude-chat',
+        'X-Title':'Nexus Chat'
+      };
+      const body = JSON.stringify(bodyObj);
+      if (window.NexusNative && window.NexusNative.nexusFetch) {
+        const raw = window.NexusNative.nexusFetch(url, 'POST', JSON.stringify(headers), body);
+        let wrapped = {};
+        try { wrapped = JSON.parse(raw); } catch (e) { throw new Error('Bad native response'); }
+        if (wrapped.error && wrapped.__http === 0) throw new Error(wrapped.error.message || 'Native network error');
+        const status = wrapped.__http || 0;
+        const data = wrapped.__body || wrapped;
+        return { ok: status >= 200 && status < 300, status: status, data: data };
+      }
+      const res = await fetch(url, { method:'POST', headers: headers, body: body });
+      const data = await res.json().catch(()=>({}));
+      return { ok: res.ok, status: res.status, data: data };
+    }
+
     async function send(){
       if (busy) return;
       if (!apiKey()) { alert('OpenRouter API key missing. Paste it in Settings, then Save.'); document.getElementById('settings').classList.add('open'); return; }
       const input = document.getElementById('input');
       const text = input.value.trim();
       if (!text) return;
-      const chat = active();
+      ensureChat();
+      let chat = active();
+      if (!chat) { setStatus('No active chat'); return; }
       chat.messages.push({ role:'user', content:text });
       if (chat.title === 'New chat') chat.title = text.slice(0,42);
       chat.updatedAt = Date.now();
       input.value = '';
-      busy = true; save(); render();
       const thinking = { role:'assistant', content:'Thinking…', model: chat.model };
-      chat.messages.push(thinking); save(); render();
+      chat.messages.push(thinking);
+      busy = true; setStatus('Sending…'); save(); render();
+      chat = active() || chat;
       try {
-        const payload = chat.messages.filter(m => m.content !== 'Thinking…').map(m => ({ role:m.role, content:m.content }));
+        const payload = chat.messages.filter(m => !(typeof m.content==='string' && m.content.indexOf('Thinking…')===0)).map(m => ({ role:m.role, content:m.content }));
         const tryModels = [chat.model].concat(FALLBACKS).filter((m,i,a)=>m && a.indexOf(m)===i);
         let lastErr = 'No response';
         let ok = false;
         for (const model of tryModels) {
-          thinking.content = 'Thinking… ('+model+')'; thinking.model = model; save(); render();
+          chat = active() || chat;
+          const tmsg = chat.messages[chat.messages.length - 1];
+          if (tmsg && tmsg.role === 'assistant') { tmsg.content = 'Thinking…'; tmsg.model = model; }
+          setStatus('Trying ' + model + '…'); save(); render();
+          chat = active() || chat;
           let res, data;
           try {
-            res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-              method:'POST',
-              headers:{
-                'Authorization':'Bearer '+apiKey(),
-                'Content-Type':'application/json',
-                'HTTP-Referer':'https://github.com/Mehr-Abdullah/openrouter-claude-chat',
-                'X-Title':'Nexus Chat'
-              },
-              body: JSON.stringify({
-                model: model,
-                messages: [{ role:'system', content:'You are Nexus Chat, a helpful assistant like ChatGPT and Claude.' }].concat(payload)
-              })
+            const out = await orFetch({
+              model: model,
+              messages: [{ role:'system', content:'You are Nexus Chat, a helpful assistant like ChatGPT and Claude.' }].concat(payload)
             });
-            data = await res.json().catch(()=>({}));
+            res = { ok: out.ok, status: out.status };
+            data = out.data;
           } catch (netErr) {
             lastErr = netErr.message || 'Network error';
             continue;
@@ -239,15 +272,21 @@
             if (res.status===402 || res.status===404 || res.status===429) continue;
             throw new Error(lastErr);
           }
-          thinking.content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '(empty)';
-          thinking.model = model;
+          const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '(empty)';
+          chat = active() || chat;
+          const amsg = chat.messages[chat.messages.length - 1];
+          if (amsg && amsg.role === 'assistant') { amsg.content = content; amsg.model = model; }
           chat.model = model;
           ok = true;
           break;
         }
-        if (!ok) throw new Error(lastErr + ' — Add OpenRouter credits for Claude, or use GPT-4o mini / Llama.');
+        if (!ok) throw new Error(lastErr + ' — Free model busy/rate-limited. Try again.');
+        setStatus('');
       } catch (e) {
-        thinking.content = 'Error: ' + e.message;
+        chat = active() || chat;
+        const amsg = chat.messages[chat.messages.length - 1];
+        if (amsg && amsg.role === 'assistant') amsg.content = 'Error: ' + e.message;
+        setStatus('Error: ' + e.message);
       }
       chat.updatedAt = Date.now(); busy = false; save(); render();
     }
