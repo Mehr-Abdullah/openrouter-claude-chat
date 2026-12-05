@@ -89,7 +89,7 @@
   <div class="overlay" id="settings">
     <div class="sheet">
       <h3>Settings</h3>
-      <p class="hint">API key is stored on this phone only. Claude models are prioritized.</p>
+      <p class="hint">API key is stored on this phone only. Default is GPT-4o mini (works on free/low credits). Claude needs OpenRouter credits.</p>
       <div class="field">
         <label>OpenRouter API key</label>
         <input id="apiKeyInput" type="password" placeholder="sk-or-v1-..." />
@@ -107,29 +107,38 @@
     const ACTIVE_CHAT_STORAGE = 'nexus_active_chat';
     const DEFAULT_MODEL_STORAGE = 'nexus_default_model';
     const MODELS = [
+      { name: 'GPT-4o mini', value: 'openai/gpt-4o-mini' },
+      { name: 'Llama 3.3 70B', value: 'meta-llama/llama-3.3-70b-instruct' },
+      { name: 'Qwen 2.5 72B', value: 'qwen/qwen-2.5-72b-instruct' },
       { name: 'Claude Sonnet 4.5', value: 'anthropic/claude-sonnet-4.5' },
       { name: 'Claude Opus 4.5', value: 'anthropic/claude-opus-4.5' },
       { name: 'Claude Haiku 4.5', value: 'anthropic/claude-haiku-4.5' },
-      { name: 'Claude Sonnet 5.5', value: 'anthropic/claude-sonnet-5.5' },
       { name: 'GPT-4o', value: 'openai/gpt-4o' },
       { name: 'GPT-4.1', value: 'openai/gpt-4.1' },
-      { name: 'GPT-4o mini', value: 'openai/gpt-4o-mini' },
       { name: 'DeepSeek Chat', value: 'deepseek/deepseek-chat-v3.1' },
       { name: 'Qwen3 Coder', value: 'qwen/qwen3-coder-next' },
-      { name: 'Gemini 2.5 Pro', value: 'google/gemini-2.5-pro-preview' },
       { name: 'Grok 4.7', value: 'x-ai/grok-4.7' }
     ];
+    const FALLBACKS = ['openai/gpt-4o-mini','meta-llama/llama-3.3-70b-instruct','qwen/qwen-2.5-72b-instruct'];
 
     /* EARLY_KEY_APPLY */ if (window.NEXUS_API_KEY) { try { localStorage.setItem('nexus_openrouter_api_key', window.NEXUS_API_KEY); } catch (e) {} }
     let chats = [];
     let activeId = null;
     let busy = false;
+    (function migrateDefaultModel(){
+      try {
+        var d = localStorage.getItem(DEFAULT_MODEL_STORAGE);
+        if (!d || d.indexOf('anthropic/')===0 || d.indexOf('deepseek/')===0) {
+          localStorage.setItem(DEFAULT_MODEL_STORAGE, 'openai/gpt-4o-mini');
+        }
+      } catch (e) {}
+    })();
 
     function uid(){ return Date.now() + '_' + Math.random().toString(36).slice(2,8); }
     function loadChats(){ try { return JSON.parse(localStorage.getItem(CHATS_STORAGE)||'[]'); } catch(e){ return []; } }
     function save(){ localStorage.setItem(CHATS_STORAGE, JSON.stringify(chats)); if(activeId) localStorage.setItem(ACTIVE_CHAT_STORAGE, activeId); }
     function apiKey(){ return localStorage.getItem(API_KEY_STORAGE)||''; }
-    function defaultModel(){ return localStorage.getItem(DEFAULT_MODEL_STORAGE)||MODELS[0].value; }
+    function defaultModel(){ const d=localStorage.getItem(DEFAULT_MODEL_STORAGE); if(d && MODELS.some(m=>m.value===d)) return d; return MODELS[0].value; }
     function active(){ return chats.find(c => c.id === activeId); }
 
     window.nexusApplyKey = function(){
@@ -193,25 +202,45 @@
       chat.messages.push(thinking); save(); render();
       try {
         const payload = chat.messages.filter(m => m.content !== 'Thinking…').map(m => ({ role:m.role, content:m.content }));
-        const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method:'POST',
-          headers:{
-            'Authorization':'Bearer '+apiKey(),
-            'Content-Type':'application/json',
-            'HTTP-Referer':'https://github.com/Mehr-Abdullah/openrouter-claude-chat',
-            'X-Title':'Nexus Chat'
-          },
-          body: JSON.stringify({
-            model: chat.model,
-            messages: [{ role:'system', content:'You are Nexus Chat, a helpful assistant like ChatGPT and Claude.' }].concat(payload)
-          })
-        });
-        const data = await res.json().catch(()=>({}));
-        if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP '+res.status));
-        thinking.content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '(empty)';
+        const tryModels = [chat.model].concat(FALLBACKS).filter((m,i,a)=>m && a.indexOf(m)===i);
+        let lastErr = 'No response';
+        let ok = false;
+        for (const model of tryModels) {
+          thinking.content = 'Thinking… ('+model+')'; thinking.model = model; save(); render();
+          let res, data;
+          try {
+            res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+              method:'POST',
+              headers:{
+                'Authorization':'Bearer '+apiKey(),
+                'Content-Type':'application/json',
+                'HTTP-Referer':'https://github.com/Mehr-Abdullah/openrouter-claude-chat',
+                'X-Title':'Nexus Chat'
+              },
+              body: JSON.stringify({
+                model: model,
+                messages: [{ role:'system', content:'You are Nexus Chat, a helpful assistant like ChatGPT and Claude.' }].concat(payload)
+              })
+            });
+            data = await res.json().catch(()=>({}));
+          } catch (netErr) {
+            lastErr = netErr.message || 'Network error';
+            continue;
+          }
+          if (!res.ok) {
+            lastErr = (data.error && data.error.message) || ('HTTP '+res.status);
+            if (res.status===402 || res.status===404 || res.status===429) continue;
+            throw new Error(lastErr);
+          }
+          thinking.content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '(empty)';
+          thinking.model = model;
+          chat.model = model;
+          ok = true;
+          break;
+        }
+        if (!ok) throw new Error(lastErr + ' — Add OpenRouter credits for Claude, or use GPT-4o mini / Llama.');
       } catch (e) {
         thinking.content = 'Error: ' + e.message;
-        document.getElementById('messages').insertAdjacentHTML('beforeend', '<div class="err">'+escapeHtml(e.message)+'</div>');
       }
       chat.updatedAt = Date.now(); busy = false; save(); render();
     }
