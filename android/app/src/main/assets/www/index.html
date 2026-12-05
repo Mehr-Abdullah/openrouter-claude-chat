@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -8,7 +8,7 @@
   <style>
     :root {
       --bg:#212121; --panel:#171717; --soft:#2f2f2f; --text:#ececec; --muted:#b4b4b4;
-      --accent:#10a37f; --accent2:#d97757; --border:#333; --danger:#7f1d1d;
+      --accent:#10a37f; --accent2:#d97757; --border:#333;
     }
     *{box-sizing:border-box}
     html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
@@ -26,33 +26,36 @@
     .chat-item.active,.chat-item:hover{background:var(--soft);color:var(--text)}
     .main{display:grid;grid-template-rows:auto 1fr auto;min-width:0}
     .top{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid var(--border)}
-    .top h1{font-size:16px;margin:0;flex:1}
-    .model{max-width:180px;background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:8px}
+    .top h1{font-size:16px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .model{max-width:170px;background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:8px}
     .messages{overflow:auto;padding:16px}
     .empty{text-align:center;margin-top:12vh;color:var(--muted)}
-    .empty h2{color:var(--text);margin:0 0 8px}
+    .empty h2{color:var(--text);margin:0 0 8px;font-size:22px}
     .msg{max-width:820px;margin:0 auto 16px;display:grid;grid-template-columns:34px 1fr;gap:10px}
     .av{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:800}
     .av.u{background:#3b82f6}.av.a{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#04150f}
     .bubble{padding:10px 12px;border-radius:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
     .msg.user .bubble{background:var(--soft)}
     .msg.assistant .bubble{background:#2a2a2a;border:1px solid var(--border)}
-    .status{max-width:820px;margin:6px auto 0;color:var(--muted);font-size:12px;min-height:18px;text-align:center}
     .meta{color:var(--muted);font-size:11px;margin-top:4px}
-    .composer{padding:12px;border-top:1px solid var(--border)}
-    .box{max-width:820px;margin:0 auto;display:grid;grid-template-columns:1fr auto;gap:8px;background:var(--soft);border:1px solid var(--border);border-radius:18px;padding:8px}
-    textarea{border:0;outline:0;resize:none;background:transparent;min-height:44px;max-height:140px;padding:8px}
+    .composer{padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+    .box{max-width:820px;margin:0 auto;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;background:var(--soft);border:1px solid var(--border);border-radius:18px;padding:8px}
+    textarea{border:0;outline:0;resize:none;background:transparent;min-height:44px;max-height:140px;padding:8px;width:100%}
     .send{width:48px;height:48px;border:0;border-radius:14px;background:var(--accent);color:#04150f;font-weight:900;font-size:18px}
     .send:disabled{opacity:.45}
+    .status{max-width:820px;margin:8px auto 0;color:var(--accent);font-size:12px;font-weight:600;text-align:center;min-height:18px}
     .overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;padding:16px;z-index:50}
     .overlay.open{display:grid}
     .sheet{width:min(480px,100%);background:#1a1a1a;border:1px solid var(--border);border-radius:16px;padding:16px}
     .field{display:flex;flex-direction:column;gap:6px;margin:10px 0}
-    .field input,.field select{background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:12px}
+    .field input{background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:12px}
     .row{display:flex;gap:8px;justify-content:flex-end}
     .hint{color:var(--muted);font-size:12px}
-    .err{background:#7f1d1d55;border:1px solid #7f1d1d;color:#fecaca;padding:10px;border-radius:12px;margin:8px auto;max-width:820px}
     .menu{display:none;width:42px;height:42px;border-radius:12px;border:1px solid var(--border);background:transparent}
+    .typing{display:inline-flex;gap:5px;align-items:center;height:18px}
+    .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite ease-in-out}
+    .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+    @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
     @media(max-width:860px){
       .app{grid-template-columns:1fr}
       .sidebar{position:fixed;inset:0 auto 0 0;width:min(84vw,300px);transform:translateX(-105%);transition:.2s;z-index:40}
@@ -61,19 +64,6 @@
       .backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30}
       .backdrop.open{display:block}
     }
-  
-    .send{width:48px;height:48px;border:0;border-radius:14px;background:var(--accent);color:#04150f;font-weight:900;font-size:18px}
-    .box{align-items:end}
-    .typing{display:inline-flex;gap:5px;padding:4px 2px;align-items:center}
-    .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:block;animation:blink 1.2s infinite ease-in-out}
-    .typing i:nth-child(2){animation-delay:.2s}
-    .typing i:nth-child(3){animation-delay:.4s}
-    @keyframes blink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
-    .empty h2{font-size:22px;font-weight:700}
-    .empty p{max-width:280px;margin:0 auto;line-height:1.45}
-    .status{color:var(--accent);font-weight:600}
-    .composer{padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(180deg,transparent,rgba(33,33,33,.95) 28%)}
-
   </style>
 </head>
 <body>
@@ -105,7 +95,7 @@
   <div class="overlay" id="settings">
     <div class="sheet">
       <h3>Settings</h3>
-      <p class="hint">API key is stored on this phone only. Free models only. Default is LFM3 Fast (~1s). Slow models are labeled. Max 3 quick fallbacks.</p>
+      <p class="hint">Free OpenRouter models. Default is LFM3 Fast. Key can be pasted here if needed.</p>
       <div class="field">
         <label>OpenRouter API key</label>
         <input id="apiKeyInput" type="password" placeholder="sk-or-v1-..." />
@@ -126,41 +116,45 @@
       { name: 'LFM3 Fast (free)', value: 'liquid/lfm-3-1.7b:free' },
       { name: 'Nemotron Lightning (free)', value: 'nvidia/nemotron-3.5-lightning:free' },
       { name: 'ERNIE Flash (free)', value: 'baidu/ernie-5.5-flash-preview:free' },
-      { name: 'Nemotron Super VL (free)', value: 'nvidia/nemotron-3.5-super-vl:free' },
       { name: 'Gemma 4 31B (free)', value: 'google/gemma-4-31b-it:free' },
       { name: 'Gemma 4 26B (free)', value: 'google/gemma-4-26b-a4b-it:free' },
-      { name: 'Particle-1 (free)', value: 'particle-ai/particle-1:free' },
-      { name: 'Free Router (slower)', value: 'openrouter/free' },
-      { name: 'Nemotron Nano Omni (free)', value: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free' },
-      { name: 'Nemotron Ultra (slow)', value: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
-      { name: 'Flint 1.1 (slow)', value: 'recursive/flint-v1.1:free' }
+      { name: 'Nemotron Super VL (free)', value: 'nvidia/nemotron-3.5-super-vl:free' },
+      { name: 'Particle-1 (free)', value: 'particle-ai/particle-1:free' }
     ];
-    const FALLBACKS = [
-      'liquid/lfm-3-1.7b:free',
-      'nvidia/nemotron-3.5-lightning:free',
-      'baidu/ernie-5.5-flash-preview:free'
-    ];
-    const REQUEST_TIMEOUT_MS = 20000;
+    const FALLBACKS = ['liquid/lfm-3-1.7b:free', 'nvidia/nemotron-3.5-lightning:free'];
 
-    /* EARLY_KEY_APPLY */ if (window.NEXUS_API_KEY) { try { localStorage.setItem('nexus_openrouter_api_key', window.NEXUS_API_KEY); } catch (e) {} }
-    let chats = [];
-    let activeId = null;
-    let busy = false;
-    (function migrateDefaultModel(){
-      try {
-        var d = localStorage.getItem(DEFAULT_MODEL_STORAGE);
-        if (!d || d === 'openrouter/free' || d.indexOf('flint')>=0 || d.indexOf('ultra')>=0 || (d.indexOf(':free')<0 && d !== 'openrouter/free')) {
-          localStorage.setItem(DEFAULT_MODEL_STORAGE, 'liquid/lfm-3-1.7b:free');
-        }
-      } catch (e) {}
-    })();
+    if (window.NEXUS_API_KEY) {
+      try { localStorage.setItem(API_KEY_STORAGE, window.NEXUS_API_KEY); } catch (e) {}
+    }
+    try {
+      var dm = localStorage.getItem(DEFAULT_MODEL_STORAGE);
+      if (!dm || dm.indexOf('openrouter/free') === 0 || dm.indexOf('flint') >= 0 || dm.indexOf('ultra') >= 0 || dm.indexOf(':free') < 0) {
+        localStorage.setItem(DEFAULT_MODEL_STORAGE, 'liquid/lfm-3-1.7b:free');
+      }
+    } catch (e) {}
 
-    function uid(){ return Date.now() + '_' + Math.random().toString(36).slice(2,8); }
-    function loadChats(){ try { return JSON.parse(localStorage.getItem(CHATS_STORAGE)||'[]'); } catch(e){ return []; } }
-    function save(){ localStorage.setItem(CHATS_STORAGE, JSON.stringify(chats)); if(activeId) localStorage.setItem(ACTIVE_CHAT_STORAGE, activeId); }
-    function apiKey(){ return localStorage.getItem(API_KEY_STORAGE)||''; }
-    function defaultModel(){ const d=localStorage.getItem(DEFAULT_MODEL_STORAGE); if(d && MODELS.some(m=>m.value===d)) return d; return MODELS[0].value; }
-    function active(){ return chats.find(c => c.id === activeId); }
+    var chats = [];
+    var activeId = null;
+    var busy = false;
+    var loaded = false;
+
+    function uid(){ return Date.now() + '_' + Math.random().toString(36).slice(2, 8); }
+    function loadChats(){ try { return JSON.parse(localStorage.getItem(CHATS_STORAGE) || '[]'); } catch (e) { return []; } }
+    function save(){ localStorage.setItem(CHATS_STORAGE, JSON.stringify(chats)); if (activeId) localStorage.setItem(ACTIVE_CHAT_STORAGE, activeId); }
+    function apiKey(){ return localStorage.getItem(API_KEY_STORAGE) || ''; }
+    function defaultModel(){
+      var d = localStorage.getItem(DEFAULT_MODEL_STORAGE);
+      if (d && MODELS.some(function(m){ return m.value === d; })) return d;
+      return MODELS[0].value;
+    }
+    function active(){ return chats.find(function(c){ return c.id === activeId; }); }
+    function setStatus(t){ var el = document.getElementById('status'); if (el) el.textContent = t || ''; }
+    function escapeHtml(s){
+      return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+    function thinkingHtml(){
+      return '<span class="typing"><i></i><i></i><i></i></span>';
+    }
 
     window.nexusApplyKey = function(){
       if (window.NEXUS_API_KEY) {
@@ -171,200 +165,188 @@
     };
 
     function ensureChat(){
-      // Do NOT reload from localStorage every render — orphans chat refs during send().
-      if (!Array.isArray(chats) || chats.length === 0) {
+      if (!loaded) {
         chats = loadChats();
+        activeId = localStorage.getItem(ACTIVE_CHAT_STORAGE);
+        loaded = true;
       }
-      if (!activeId) activeId = localStorage.getItem(ACTIVE_CHAT_STORAGE);
       if (!chats.length) {
-        const c = { id: uid(), title: 'New chat', model: defaultModel(), messages: [], updatedAt: Date.now() };
+        var c = { id: uid(), title: 'New chat', model: defaultModel(), messages: [], updatedAt: Date.now() };
         chats = [c]; activeId = c.id; save();
       }
-      if (!chats.find(c => c.id === activeId)) { activeId = chats[0].id; save(); }
-    }
-    function setStatus(t){
-      var el = document.getElementById('status');
-      if (el) el.textContent = t || '';
+      if (!chats.find(function(c){ return c.id === activeId; })) {
+        activeId = chats[0].id; save();
+      }
     }
 
     function render(){
       ensureChat();
       window.nexusApplyKey();
-      const chat = active();
+      var chat = active();
       document.getElementById('title').textContent = chat.title;
       document.getElementById('apiKeyInput').value = apiKey();
-      const sel = document.getElementById('modelSelect');
-      sel.innerHTML = MODELS.map(m => '<option value="'+m.value+'"'+(m.value===chat.model?' selected':'')+'>'+m.name+'</option>').join('');
-      const list = document.getElementById('chatList');
-      list.innerHTML = chats.slice().sort((a,b)=>b.updatedAt-a.updatedAt).map(c =>
-        '<button class="chat-item'+(c.id===activeId?' active':'')+'" data-id="'+c.id+'">'+escapeHtml(c.title)+'</button>'
-      ).join('');
-      list.querySelectorAll('.chat-item').forEach(btn => btn.onclick = () => { activeId = btn.getAttribute('data-id'); save(); render(); });
-      const box = document.getElementById('messages');
+      var sel = document.getElementById('modelSelect');
+      sel.innerHTML = MODELS.map(function(m){
+        return '<option value="'+m.value+'"'+(m.value===chat.model?' selected':'')+'>'+m.name+'</option>';
+      }).join('');
+      var list = document.getElementById('chatList');
+      list.innerHTML = chats.slice().sort(function(a,b){ return b.updatedAt - a.updatedAt; }).map(function(c){
+        return '<button class="chat-item'+(c.id===activeId?' active':'')+'" data-id="'+c.id+'">'+escapeHtml(c.title)+'</button>';
+      }).join('');
+      Array.prototype.forEach.call(list.querySelectorAll('.chat-item'), function(btn){
+        btn.onclick = function(){ activeId = btn.getAttribute('data-id'); save(); render(); };
+      });
+      var box = document.getElementById('messages');
       if (!chat.messages.length) {
-        box.innerHTML = '<div class="empty"><h2>How can I help?</h2><p>Fast free models via OpenRouter. History stays on this phone.</p></div>';
+        box.innerHTML = '<div class="empty"><h2>How can I help?</h2><p>Fast free models. History stays on this phone.</p></div>';
       } else {
-        box.innerHTML = chat.messages.map(m =>
-          '<div class="msg '+m.role+'"><div class="av '+(m.role==='user'?'u':'a')+'">'+(m.role==='user'?'U':'AI')+'</div><div><div class="bubble">'+(m.pending?thinkingHtml():escapeHtml(m.content))+'</div>'+(m.model && !m.pending?'<div class="meta">'+escapeHtml(m.model)+'</div>':'')+'</div></div>'
-        ).join('');
+        box.innerHTML = chat.messages.map(function(m){
+          var body = m.pending ? thinkingHtml() : escapeHtml(m.content);
+          var meta = (m.model && !m.pending) ? ('<div class="meta">'+escapeHtml(m.model)+'</div>') : '';
+          return '<div class="msg '+m.role+'"><div class="av '+(m.role==='user'?'u':'a')+'">'+(m.role==='user'?'U':'AI')+'</div><div><div class="bubble">'+body+'</div>'+meta+'</div></div>';
+        }).join('');
       }
       document.getElementById('sendBtn').disabled = busy;
       box.scrollTop = box.scrollHeight;
     }
 
-    function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replac    function thinkingHtml(){
-      return '<span class="typing" aria-label="Thinking"><i></i><i></i><i></i></span>';
-    }
-
-    async function orFetch(bodyObj){
-      const url = 'https://openrouter.ai/api/v1/chat/completions';
-      const headers = {
-        'Authorization':'Bearer '+apiKey(),
-        'Content-Type':'application/json',
-        'HTTP-Referer':'https://github.com/Mehr-Abdullah/openrouter-claude-chat',
-        'X-Title':'Nexus Chat'
+    function orFetch(model, messages, cb){
+      var url = 'https://openrouter.ai/api/v1/chat/completions';
+      var headersObj = {
+        'Authorization': 'Bearer ' + apiKey(),
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://github.com/Mehr-Abdullah/openrouter-claude-chat',
+        'X-Title': 'Nexus Chat'
       };
-      const body = JSON.stringify(bodyObj);
+      var body = JSON.stringify({ model: model, messages: messages });
+
       if (window.NexusNative && window.NexusNative.nexusFetch) {
-        const raw = await new Promise((resolve, reject) => {
-          let done = false;
-          const timer = setTimeout(() => {
-            if (!done) { done = true; reject(new Error('Timed out ('+(REQUEST_TIMEOUT_MS/1000)+'s)')); }
-          }, REQUEST_TIMEOUT_MS);
-          try {
-            // native bridge is sync; run off a tick so UI can paint
-            setTimeout(() => {
-              try {
-                const r = window.NexusNative.nexusFetch(url, 'POST', JSON.stringify(headers), body);
-                if (!done) { done = true; clearTimeout(timer); resolve(r); }
-              } catch (e) {
-                if (!done) { done = true; clearTimeout(timer); reject(e); }
-              }
-            }, 0);
-          } catch (e) {
-            if (!done) { done = true; clearTimeout(timer); reject(e); }
+        try {
+          var raw = window.NexusNative.nexusFetch(url, 'POST', JSON.stringify(headersObj), body);
+          var wrapped = JSON.parse(raw);
+          var status = wrapped.status || wrapped.__http || 0;
+          var data = wrapped.body;
+          if (typeof data === 'string') {
+            try { data = JSON.parse(data); } catch (e) { data = { error: { message: data } }; }
           }
-        });
-        let wrapped = {};
-        try { wrapped = JSON.parse(raw); } catch (e) { throw new Error('Bad native response'); }
-        if (wrapped.error && wrapped.__http === 0) throw new Error(wrapped.error.message || 'Native network error');
-        const status = wrapped.__http || 0;
-        const data = wrapped.__body || wrapped;
-        return { ok: status >= 200 && status < 300, status: status, data: data };
+          if (!data && wrapped.__body) data = wrapped.__body;
+          if (!data) data = wrapped;
+          cb(null, { ok: status >= 200 && status < 300, status: status, data: data });
+        } catch (e) {
+          cb(e);
+        }
+        return;
       }
-      const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
-      try {
-        const res = await fetch(url, { method:'POST', headers: headers, body: body, signal: controller ? controller.signal : undefined });
-        const data = await res.json().catch(()=>({}));
-        return { ok: res.ok, status: res.status, data: data };
-      } catch (e) {
-        if (e && e.name === 'AbortError') throw new Error('Timed out ('+(REQUEST_TIMEOUT_MS/1000)+'s)');
-        throw e;
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
+
+      fetch(url, { method: 'POST', headers: headersObj, body: body })
+        .then(function(res){
+          return res.json().catch(function(){ return {}; }).then(function(data){
+            cb(null, { ok: res.ok, status: res.status, data: data });
+          });
+        })
+        .catch(function(e){ cb(e); });
     }
 
-    async function send(){
+    function send(){
       if (busy) return;
-      if (!apiKey()) { alert('OpenRouter API key missing. Paste it in Settings, then Save.'); document.getElementById('settings').classList.add('open'); return; }
-      const input = document.getElementById('input');
-      const text = input.value.trim();
+      if (!apiKey()) {
+        alert('OpenRouter API key missing. Paste it in Settings, then Save.');
+        document.getElementById('settings').classList.add('open');
+        return;
+      }
+      var input = document.getElementById('input');
+      var text = input.value.trim();
       if (!text) return;
       ensureChat();
-      let chat = active();
-      if (!chat) { setStatus('No active chat'); return; }
-      chat.messages.push({ role:'user', content:text });
-      if (chat.title === 'New chat') chat.title = text.slice(0,42);
+      var chat = active();
+      chat.messages.push({ role: 'user', content: text });
+      if (chat.title === 'New chat') chat.title = text.slice(0, 42);
       chat.updatedAt = Date.now();
       input.value = '';
-      const thinking = { role:'assistant', content:'…', model: chat.model, pending:true };
+      var thinking = { role: 'assistant', content: '', model: chat.model, pending: true };
       chat.messages.push(thinking);
-      busy = true; setStatus('Sending…'); save(); render();
-      chat = active() || chat;
-      try {
-        const payload = chat.messages.filter(m => !m.pending && !(typeof m.content==='string' && m.content.indexOf('Thinking')===0) && m.content !== '…').map(m => ({ role:m.role, content:m.content }));
-        // Only try selected model + up to 2 fast fallbacks (skip duplicates / slow known ids)
-        const slow = { 'openrouter/free':1, 'recursive/flint-v1.1:free':1, 'nvidia/nemotron-3-ultra-550b-a55b:free':1 };
-        let tryModels = [chat.model].concat(FALLBACKS).filter((m,i,a)=>m && a.indexOf(m)===i);
-        // If user picked a slow model, still try it first once, then fast fallbacks only
-        tryModels = tryModels.filter((m,i)=> i===0 || !slow[m]).slice(0, 3);
-        let lastErr = 'No response';
-        let ok = false;
-        for (let i=0; i<tryModels.length; i++) {
-          const model = tryModels[i];
-          chat = active() || chat;
-          const tmsg = chat.messages[chat.messages.length - 1];
-          if (tmsg && tmsg.role === 'assistant') { tmsg.content = '…'; tmsg.model = model; tmsg.pending = true; }
-          setStatus(i===0 ? 'Thinking…' : ('Retry '+i+'…'));
-          // light update: status + last bubble only when possible
-          save(); render();
-          chat = active() || chat;
-          let res, data;
-          try {
-            const out = await orFetch({
-              model: model,
-              messages: [{ role:'system', content:'You are Nexus Chat. Be helpful and concise.' }].concat(payload)
-            });
-            res = { ok: out.ok, status: out.status };
-            data = out.data;
-          } catch (netErr) {
-            lastErr = netErr.message || 'Network error';
-            continue;
-          }
-          if (!res.ok) {
-            lastErr = (data.error && data.error.message) || ('HTTP '+res.status);
-            if (res.status===402 || res.status===404 || res.status===429) continue;
-            throw new Error(lastErr);
-          }
-          const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '(empty)';
-          chat = active() || chat;
-          const amsg = chat.messages[chat.messages.length - 1];
-          if (amsg && amsg.role === 'assistant') { amsg.content = content; amsg.model = model; delete amsg.pending; }
-          chat.model = model;
-          ok = true;
-          break;
-        }
-        if (!ok) throw new Error(lastErr + ' — Try LFM3 Fast or Nemotron Lightning.');
-        setStatus('');
-      } catch (e) {
+      busy = true;
+      setStatus('Thinking…');
+      save();
+      render();
+
+      var payload = chat.messages.filter(function(m){ return !m.pending; }).map(function(m){
+        return { role: m.role, content: m.content };
+      });
+      var messages = [{ role: 'system', content: 'You are Nexus Chat. Be helpful and concise.' }].concat(payload);
+      var tryModels = [chat.model].concat(FALLBACKS).filter(function(m, i, a){ return m && a.indexOf(m) === i; }).slice(0, 2);
+
+      function finish(err, content, model){
         chat = active() || chat;
-        const amsg = chat.messages[chat.messages.length - 1];
-        if (amsg && amsg.role === 'assistant') { amsg.content = 'Error: ' + e.message; delete amsg.pending; }
-        setStatus('Error: ' + e.message);
+        var last = chat.messages[chat.messages.length - 1];
+        if (last && last.role === 'assistant') {
+          last.pending = false;
+          last.content = err ? ('Error: ' + err) : content;
+          if (model) last.model = model;
+        }
+        if (!err && model) chat.model = model;
+        chat.updatedAt = Date.now();
+        busy = false;
+        setStatus(err ? ('Error: ' + err) : '');
+        save();
+        render();
       }
-      chat.updatedAt = Date.now(); busy = false; save(); render();
+
+      function attempt(i){
+        if (i >= tryModels.length) {
+          finish('No free model responded. Try LFM3 Fast again in a moment.');
+          return;
+        }
+        var model = tryModels[i];
+        setStatus(i === 0 ? 'Thinking…' : ('Retry ' + i + '…'));
+        orFetch(model, messages, function(err, out){
+          if (err) { attempt(i + 1); return; }
+          if (!out.ok) {
+            if (out.status === 402 || out.status === 404 || out.status === 429) { attempt(i + 1); return; }
+            var msg = (out.data && out.data.error && out.data.error.message) || ('HTTP ' + out.status);
+            finish(msg);
+            return;
+          }
+          var content = out.data && out.data.choices && out.data.choices[0] && out.data.choices[0].message && out.data.choices[0].message.content;
+          finish(null, content || '(empty)', model);
+        });
+      }
+      attempt(0);
     }
 
-(); busy = false; save(); render();
-    }
-
-    document.getElementById('newChat').onclick = () => {
-      const c = { id: uid(), title:'New chat', model: defaultModel(), messages:[], updatedAt: Date.now() };
+    document.getElementById('newChat').onclick = function(){
+      var c = { id: uid(), title: 'New chat', model: defaultModel(), messages: [], updatedAt: Date.now() };
       chats.unshift(c); activeId = c.id; save(); render();
     };
-    document.getElementById('modelSelect').onchange = (e) => {
-      const chat = active(); chat.model = e.target.value; localStorage.setItem(DEFAULT_MODEL_STORAGE, chat.model); save();
+    document.getElementById('modelSelect').onchange = function(e){
+      var chat = active(); chat.model = e.target.value; localStorage.setItem(DEFAULT_MODEL_STORAGE, chat.model); save();
     };
     document.getElementById('sendBtn').onclick = send;
-    document.getElementById('input').addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); }});
-    document.getElementById('openSettings').onclick = () => document.getElementById('settings').classList.add('open');
-    document.getElementById('settingsBtn').onclick = () => document.getElementById('settings').classList.add('open');
-    document.getElementById('closeSettings').onclick = () => document.getElementById('settings').classList.remove('open');
-    document.getElementById('saveSettings').onclick = () => {
+    document.getElementById('input').addEventListener('keydown', function(e){
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    });
+    document.getElementById('openSettings').onclick = function(){ document.getElementById('settings').classList.add('open'); };
+    document.getElementById('settingsBtn').onclick = function(){ document.getElementById('settings').classList.add('open'); };
+    document.getElementById('closeSettings').onclick = function(){ document.getElementById('settings').classList.remove('open'); };
+    document.getElementById('saveSettings').onclick = function(){
       localStorage.setItem(API_KEY_STORAGE, document.getElementById('apiKeyInput').value.trim());
-      document.getElementById('settings').classList.remove('open'); busy=false; render();
+      document.getElementById('settings').classList.remove('open'); busy = false; render();
     };
-    document.getElementById('clearChats').onclick = () => {
+    document.getElementById('clearChats').onclick = function(){
       if (!confirm('Delete all chats on this phone?')) return;
-      chats = []; activeId = null; localStorage.removeItem(CHATS_STORAGE); localStorage.removeItem(ACTIVE_CHAT_STORAGE); render();
+      chats = []; activeId = null; loaded = false;
+      localStorage.removeItem(CHATS_STORAGE); localStorage.removeItem(ACTIVE_CHAT_STORAGE);
+      render();
     };
-    document.getElementById('menuBtn').onclick = () => { document.getElementById('sidebar').classList.add('open'); document.getElementById('backdrop').classList.add('open'); };
-    document.getElementById('backdrop').onclick = () => { document.getElementById('sidebar').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); };
-
+    document.getElementById('menuBtn').onclick = function(){
+      document.getElementById('sidebar').classList.add('open');
+      document.getElementById('backdrop').classList.add('open');
+    };
+    document.getElementById('backdrop').onclick = function(){
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('backdrop').classList.remove('open');
+    };
     render();
   </script>
 </body>
 </html>
-
