@@ -1,10 +1,14 @@
-# Written from OpenRouter fix plan — cloud build only, no PC compile
+# Fix from OpenRouter analysis: APK build OK; release needed contents:write
 name: Build APK (cloud only)
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
 
 jobs:
   build:
@@ -27,7 +31,7 @@ jobs:
       - name: Write local.properties (runner Android SDK)
         run: echo "sdk.dir=/usr/local/lib/android/sdk" > android/local.properties
 
-      - name: Accept licenses / ensure platform 35
+      - name: Ensure platform 35 / build-tools
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/16.0/bin:$PATH"
