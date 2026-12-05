@@ -89,7 +89,7 @@
   <div class="overlay" id="settings">
     <div class="sheet">
       <h3>Settings</h3>
-      <p class="hint">API key is stored on this phone only. Default is GPT-4o mini (works on free/low credits). Claude needs OpenRouter credits.</p>
+      <p class="hint">API key is stored on this phone only. Only free OpenRouter models. If one is rate-limited, the app auto-tries other free models.</p>
       <div class="field">
         <label>OpenRouter API key</label>
         <input id="apiKeyInput" type="password" placeholder="sk-or-v1-..." />
@@ -107,19 +107,26 @@
     const ACTIVE_CHAT_STORAGE = 'nexus_active_chat';
     const DEFAULT_MODEL_STORAGE = 'nexus_default_model';
     const MODELS = [
-      { name: 'GPT-4o mini', value: 'openai/gpt-4o-mini' },
-      { name: 'Llama 3.3 70B', value: 'meta-llama/llama-3.3-70b-instruct' },
-      { name: 'Qwen 2.5 72B', value: 'qwen/qwen-2.5-72b-instruct' },
-      { name: 'Claude Sonnet 4.5', value: 'anthropic/claude-sonnet-4.5' },
-      { name: 'Claude Opus 4.5', value: 'anthropic/claude-opus-4.5' },
-      { name: 'Claude Haiku 4.5', value: 'anthropic/claude-haiku-4.5' },
-      { name: 'GPT-4o', value: 'openai/gpt-4o' },
-      { name: 'GPT-4.1', value: 'openai/gpt-4.1' },
-      { name: 'DeepSeek Chat', value: 'deepseek/deepseek-chat-v3.1' },
-      { name: 'Qwen3 Coder', value: 'qwen/qwen3-coder-next' },
-      { name: 'Grok 4.7', value: 'x-ai/grok-4.7' }
+      { name: 'Free Router', value: 'openrouter/free' },
+      { name: 'Nemotron Lightning (free)', value: 'nvidia/nemotron-3.5-lightning:free' },
+      { name: 'Nemotron Super VL (free)', value: 'nvidia/nemotron-3.5-super-vl:free' },
+      { name: 'Nemotron Nano Omni (free)', value: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free' },
+      { name: 'Nemotron Ultra (free)', value: 'nvidia/nemotron-3-ultra-550b-a55b:free' },
+      { name: 'LFM3 1.7B (free)', value: 'liquid/lfm-3-1.7b:free' },
+      { name: 'Flint 1.1 (free)', value: 'recursive/flint-v1.1:free' },
+      { name: 'ERNIE 5.5 Flash (free)', value: 'baidu/ernie-5.5-flash-preview:free' },
+      { name: 'Particle-1 (free)', value: 'particle-ai/particle-1:free' },
+      { name: 'Gemma 4 31B (free)', value: 'google/gemma-4-31b-it:free' },
+      { name: 'Gemma 4 26B (free)', value: 'google/gemma-4-26b-a4b-it:free' }
     ];
-    const FALLBACKS = ['openai/gpt-4o-mini','meta-llama/llama-3.3-70b-instruct','qwen/qwen-2.5-72b-instruct'];
+    const FALLBACKS = [
+      'openrouter/free',
+      'nvidia/nemotron-3.5-lightning:free',
+      'liquid/lfm-3-1.7b:free',
+      'recursive/flint-v1.1:free',
+      'baidu/ernie-5.5-flash-preview:free',
+      'particle-ai/particle-1:free'
+    ];
 
     /* EARLY_KEY_APPLY */ if (window.NEXUS_API_KEY) { try { localStorage.setItem('nexus_openrouter_api_key', window.NEXUS_API_KEY); } catch (e) {} }
     let chats = [];
@@ -128,8 +135,8 @@
     (function migrateDefaultModel(){
       try {
         var d = localStorage.getItem(DEFAULT_MODEL_STORAGE);
-        if (!d || d.indexOf('anthropic/')===0 || d.indexOf('deepseek/')===0) {
-          localStorage.setItem(DEFAULT_MODEL_STORAGE, 'openai/gpt-4o-mini');
+        if (!d || d.indexOf(':free')<0 && d !== 'openrouter/free') {
+          localStorage.setItem(DEFAULT_MODEL_STORAGE, 'openrouter/free');
         }
       } catch (e) {}
     })();
