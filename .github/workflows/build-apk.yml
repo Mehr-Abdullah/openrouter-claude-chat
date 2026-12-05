@@ -1,4 +1,4 @@
-name: Build APK (cloud only)
+﻿name: Build APK (cloud only)
 
 on:
   push:
@@ -27,15 +27,31 @@ jobs:
       - name: Write local.properties
         run: echo "sdk.dir=/usr/local/lib/android/sdk" > android/local.properties
 
-      - name: Inject OpenRouter API key into MainActivity
+      - name: Inject OpenRouter API key
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          if [ -n "$OPENROUTER_API_KEY" ]; then
-            python3 -c "import os;p='android/app/src/main/java/com/mehar/nexuschat/MainActivity.java';k=os.environ['OPENROUTER_API_KEY'].replace('\\\\','\\\\\\\\').replace('\"','\\\\\"');t=open(p,encoding='utf-8').read().replace('\${OPENROUTER_API_KEY}',k);open(p,'w',encoding='utf-8').write(t);print('API key injected')"
-          else
+          if [ -z "$OPENROUTER_API_KEY" ]; then
             echo "No OPENROUTER_API_KEY secret; APK will require Settings entry"
+            exit 0
           fi
+          python3 <<'PY'
+          import os
+          key = os.environ["OPENROUTER_API_KEY"]
+          # MainActivity placeholder
+          jp = "android/app/src/main/java/com/mehar/nexuschat/MainActivity.java"
+          jt = open(jp, encoding="utf-8").read().replace("${OPENROUTER_API_KEY}", key)
+          open(jp, "w", encoding="utf-8").write(jt)
+          # index.html head inject
+          hp = "android/app/src/main/assets/www/index.html"
+          ht = open(hp, encoding="utf-8").read()
+          safe = key.replace("\\", "\\\\").replace("'", "\\'").replace("</", "<\\/")
+          inj = f"<script>window.NEXUS_API_KEY='{safe}';try{{localStorage.setItem('nexus_openrouter_api_key','{safe}');}}catch(e){{}}</script>"
+          if "window.NEXUS_API_KEY=" not in ht.split("</head>")[0]:
+              ht = ht.replace("<head>", "<head>" + inj, 1)
+          open(hp, "w", encoding="utf-8").write(ht)
+          print("API key injected into MainActivity + index.html")
+          PY
 
       - name: Ensure SDK packages
         run: |

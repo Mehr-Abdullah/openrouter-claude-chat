@@ -120,6 +120,7 @@
       { name: 'Grok 4.7', value: 'x-ai/grok-4.7' }
     ];
 
+    /* EARLY_KEY_APPLY */ if (window.NEXUS_API_KEY) { try { localStorage.setItem('nexus_openrouter_api_key', window.NEXUS_API_KEY); } catch (e) {} }
     let chats = [];
     let activeId = null;
     let busy = false;
@@ -170,7 +171,7 @@
           '<div class="msg '+m.role+'"><div class="av '+(m.role==='user'?'u':'a')+'">'+(m.role==='user'?'U':'AI')+'</div><div><div class="bubble">'+escapeHtml(m.content)+'</div>'+(m.model?'<div class="meta">'+escapeHtml(m.model)+'</div>':'')+'</div></div>'
         ).join('');
       }
-      document.getElementById('sendBtn').disabled = busy || !apiKey();
+      document.getElementById('sendBtn').disabled = busy;
       box.scrollTop = box.scrollHeight;
     }
 
@@ -178,7 +179,7 @@
 
     async function send(){
       if (busy) return;
-      if (!apiKey()) { document.getElementById('settings').classList.add('open'); return; }
+      if (!apiKey()) { alert('OpenRouter API key missing. Paste it in Settings, then Save.'); document.getElementById('settings').classList.add('open'); return; }
       const input = document.getElementById('input');
       const text = input.value.trim();
       if (!text) return;
@@ -229,7 +230,7 @@
     document.getElementById('closeSettings').onclick = () => document.getElementById('settings').classList.remove('open');
     document.getElementById('saveSettings').onclick = () => {
       localStorage.setItem(API_KEY_STORAGE, document.getElementById('apiKeyInput').value.trim());
-      document.getElementById('settings').classList.remove('open'); render();
+      document.getElementById('settings').classList.remove('open'); busy=false; render();
     };
     document.getElementById('clearChats').onclick = () => {
       if (!confirm('Delete all chats on this phone?')) return;
@@ -242,3 +243,4 @@
   </script>
 </body>
 </html>
+
